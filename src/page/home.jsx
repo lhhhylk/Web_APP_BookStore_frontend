@@ -22,12 +22,12 @@ export default function HomePage() {
     const [books, setBooks] = useState([]);
     const [totalPage, setTotalPage] = useState(0);
     const [tags, setTags] = useState([]);
-    const [selectedTag, setSelectedTag] = useState("");
     const [loading, setLoading] = useState(false); // 新增加载状态
     const [searchParams, setSearchParams] = useSearchParams();
     const keyword = searchParams.get("keyword") || "";
     const pageIndex = searchParams.get("pageIndex") != null ? Number.parseInt(searchParams.get("pageIndex")) : 0;
     const pageSize = searchParams.get("pageSize") != null ? Number.parseInt(searchParams.get("pageSize")) : 5;
+    const selectedTag = searchParams.get("tag") || "";
     const searchRef = useRef(null);
     const [messageApi, contextHolder] = useMessage();
 
@@ -51,22 +51,32 @@ export default function HomePage() {
     // 获取书籍列表
     useEffect(() => {
         const fetchBooks = async () => {
+            setLoading(true);
             try {
-                // 构造查询参数
+                // 从URL参数中重新读取，确保获取最新值
+                const currentTag = searchParams.get("tag") || "";
+                const tagValue = currentTag && currentTag !== "全部" ? currentTag : undefined;
+                
                 const params = {
                     pageIndex,
                     pageSize,
                     keyword: keyword || undefined,
-                    tag: selectedTag && selectedTag !== "全部" ? selectedTag : undefined,
+                    tag: tagValue,
                 };
 
+                // 如果选择了标签，使用新的标签图查询接口；否则使用普通查询接口
+                const apiEndpoint = tagValue 
+                    ? `${BASEURL}/books/search-by-tag-graph` 
+                    : `${BASEURL}/books/find`;
+
                 // 调用后端接口
-                const response = await axios.get(`${BASEURL}/books/find`, { params });
+                const response = await axios.get(apiEndpoint, { params });
                 if (response.data.code === 200) {
-                    setBooks(response.data.data);
-                    setTotalPage(Math.ceil(response.data.total / pageSize)); // 假设后端返回 total 字段
+                    const booksData = response.data.data || [];
+                    setBooks(booksData);
+                    setTotalPage(Math.ceil((response.data.total || 0) / pageSize));
                 } else {
-                    console.error("获取书籍失败");
+                    console.error("获取书籍失败，响应码:", response.data.code);
                     setBooks([]);
                     setTotalPage(0);
                 }
@@ -74,14 +84,17 @@ export default function HomePage() {
                 console.error("获取书籍失败：", error);
                 setBooks([]);
                 setTotalPage(0);
+            } finally {
+                setLoading(false);
             }
         };
         fetchBooks();
-    }, [selectedTag, keyword, pageIndex, pageSize, messageApi]);
+    }, [searchParams, keyword, pageIndex, pageSize]);
 
     const handleSearch = (keyword) => {
         setSearchParams({
             keyword,
+            tag: selectedTag,
             pageIndex: "0",
             pageSize: "5",
         });
@@ -90,15 +103,17 @@ export default function HomePage() {
     const handlePageChange = (page) => {
         setSearchParams({
             keyword,
+            tag: selectedTag,
             pageIndex: (page - 1).toString(),
             pageSize: pageSize.toString(),
         });
     };
 
     const handleSelectTag = (tag) => {
-        setSelectedTag(tag);
+        const newTag = tag === "全部" ? "" : tag;
         setSearchParams({
             keyword,
+            tag: newTag,
             pageIndex: "0",
             pageSize: pageSize.toString(),
         });
@@ -152,6 +167,7 @@ export default function HomePage() {
                                 onChange={handleSelectTag}
                                 value={selectedTag || "全部"}
                                 loading={loading}
+                                allowClear
                             />
                         </Col>
                     </Row>
