@@ -56,7 +56,44 @@ export default function HomePage() {
                 // 从URL参数中重新读取，确保获取最新值
                 const currentTag = searchParams.get("tag") || "";
                 const tagValue = currentTag && currentTag !== "全部" ? currentTag : undefined;
-                
+
+                // 如果没有选择标签，但输入了关键字，则通过 GraphQL 按书名搜索
+                if (!tagValue && keyword) {
+                    const graphQLQuery = `
+                        query SearchBooksByTitle($title: String!) {
+                          booksByTitle(title: $title) {
+                            id
+                            title
+                            author
+                            price
+                            cover
+                            description
+                            inventory
+                            sales
+                            tags
+                          }
+                        }
+                    `;
+
+                    const response = await axios.post(
+                        `${BASEURL}/graphql`,
+                        {
+                            query: graphQLQuery,
+                            variables: { title: keyword }, // 使用 GraphQL 变量复用查询语句
+                        },
+                        {
+                            withCredentials: true,
+                        }
+                    );
+
+                    const booksData = response.data?.data?.booksByTitle || [];
+                    setBooks(booksData);
+                    // 简单起见，GraphQL 查询不做分页，全部结果视为一页
+                    setTotalPage(1);
+                    return;
+                }
+
+                // 其余情况（包括根据标签搜索、无关键字时），继续走原来的 REST 接口
                 const params = {
                     pageIndex,
                     pageSize,
@@ -65,8 +102,8 @@ export default function HomePage() {
                 };
 
                 // 如果选择了标签，使用新的标签图查询接口；否则使用普通查询接口
-                const apiEndpoint = tagValue 
-                    ? `${BASEURL}/books/search-by-tag-graph` 
+                const apiEndpoint = tagValue
+                    ? `${BASEURL}/books/search-by-tag-graph`
                     : `${BASEURL}/books/find`;
 
                 // 调用后端接口
@@ -110,7 +147,8 @@ export default function HomePage() {
     };
 
     const handleSelectTag = (tag) => {
-        const newTag = tag === "全部" ? "" : tag;
+        // tag 可能是 undefined（清空）、"全部" 或具体标签，将前两者视为“未选择标签”
+        const newTag = !tag || tag === "全部" ? "" : tag;
         setSearchParams({
             keyword,
             tag: newTag,

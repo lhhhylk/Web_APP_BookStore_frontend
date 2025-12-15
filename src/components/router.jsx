@@ -14,6 +14,7 @@ import AdminUserPage from "../page/adminuser";
 import Register from "../page/register";
 import Statistics from "../page/statistics";
 import StatisticsPage from "../page/statistics";
+import ChatbotPage from "../page/chatbot";
 // import OtherUserProfilePage from "../page/other_profile";
 // import CoursePage from "../page/course";
 
@@ -32,6 +33,7 @@ export default function AppRouter() {
                 <Route path="/adminuser" element={<AdminUserPage />} />
                 <Route path="/register" element={<Register />} />
                 <Route path="/statistics" element={<StatisticsPage />} />
+                <Route path="/chatbot" element={<ChatbotPage />} />
                 {/* <Route path="/rank" element={<RankPage />} /> */}
                 {/* <Route path="/course" element={<CoursePage />} /> */}
                  <Route path="/profile" element={<ProfilePage />} />
